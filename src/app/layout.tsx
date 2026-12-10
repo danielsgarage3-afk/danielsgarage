@@ -3,19 +3,26 @@ import { obtenerConfiguracion, resolveFaviconUrl } from "@/lib/config";
 import "@fortawesome/fontawesome-free/css/all.min.css";
 import "./globals.css";
 
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata(): Promise<Metadata> {
   const sistema = await obtenerConfiguracion();
-  const faviconUrl = resolveFaviconUrl(sistema.favicon);
+  const rawFavicon = resolveFaviconUrl(sistema.favicon);
+  const faviconHref = rawFavicon
+    ? rawFavicon.startsWith("data:")
+      ? `/api/favicon?v=${encodeURIComponent(rawFavicon.slice(-16))}`
+      : rawFavicon
+    : null;
 
   return {
     title: sistema.nombre_sistema || "Sistema Taller",
     description: "Sistema de Taller y Reparaciones",
-    ...(faviconUrl
+    ...(faviconHref
       ? {
           icons: {
-            icon: faviconUrl,
-            shortcut: faviconUrl,
-            apple: faviconUrl,
+            icon: faviconHref,
+            shortcut: faviconHref,
+            apple: faviconHref,
           },
         }
       : {}),

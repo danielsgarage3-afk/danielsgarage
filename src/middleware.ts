@@ -9,6 +9,7 @@ const PUBLIC_PATHS = [
   "/api/auth/logout",
   "/api/setup",
   "/api/rastreo",
+  "/api/favicon",
 ];
 const ADMIN_ONLY_PATHS = ["/gastos", "/reportes", "/usuarios", "/configuracion"];
 
