@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import DataTable, { type ColumnDef } from "@/components/ui/DataTable";
@@ -72,7 +73,28 @@ export default function OrdenesClient({
 }: OrdenesClientProps) {
   const router = useRouter();
   const [modalOpen, setModalOpen] = useState(false);
-  const [openStatusId, setOpenStatusId] = useState<number | null>(null);
+  const [openStatusMenu, setOpenStatusMenu] = useState<{
+    id: number;
+    top: number;
+    right: number;
+    openUp: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!openStatusMenu) return;
+    const close = () => setOpenStatusMenu(null);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openStatusMenu]);
 
   const [clienteId, setClienteId] = useState("");
   const [vehiculoId, setVehiculoId] = useState<number | "nuevo" | "">("");
@@ -198,7 +220,7 @@ export default function OrdenesClient({
   };
 
   const cambiarEstado = async (id: number, nuevoEstado: string) => {
-    setOpenStatusId(null);
+    setOpenStatusMenu(null);
     if (nuevoEstado === "cancelado") {
       const ok = await confirmarAccion({
         titulo: "¿Anular esta orden?",
@@ -359,71 +381,98 @@ export default function OrdenesClient({
         return (
           <div className="relative inline-flex items-center justify-end gap-1.5">
             {!finalizada ? (
-              <div className="relative">
+              <div className="relative" onMouseDown={(e) => e.stopPropagation()}>
                 <button
                   type="button"
-                  onClick={() =>
-                    setOpenStatusId((prev) => (prev === o.id ? null : o.id))
-                  }
+                  onClick={(e) => {
+                    if (openStatusMenu?.id === o.id) {
+                      setOpenStatusMenu(null);
+                      return;
+                    }
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const spaceBelow = window.innerHeight - rect.bottom;
+                    const openUp = spaceBelow < 220 && rect.top > 220;
+                    setOpenStatusMenu({
+                      id: o.id,
+                      top: openUp ? rect.top - 6 : rect.bottom + 6,
+                      right: window.innerWidth - rect.right,
+                      openUp,
+                    });
+                  }}
                   className="inline-flex h-8 cursor-pointer items-center rounded-lg border border-slate-200/90 bg-gradient-to-b from-white to-slate-50 px-2.5 text-xs font-semibold text-slate-700 shadow-2xs transition-all hover:border-slate-300 hover:from-slate-50 hover:to-slate-100"
                 >
                   Estado <i className="fa-solid fa-chevron-down ml-1.5 text-[10px] text-slate-400" />
                 </button>
-                {openStatusId === o.id && (
-                  <div className="absolute right-0 top-full z-30 mt-1 w-40 rounded-xl border border-slate-100 bg-white p-1 text-left text-xs shadow-lg">
-                    {canTransitionOrden(o.estado, "pendiente") && (
-                      <button
-                        type="button"
-                        onClick={() => cambiarEstado(o.id, "pendiente")}
-                        className="block w-full cursor-pointer rounded-lg px-3 py-2 text-left hover:bg-slate-50"
-                      >
-                        Pendiente
-                      </button>
-                    )}
-                    {canTransitionOrden(o.estado, "diagnostico") && (
-                      <button
-                        type="button"
-                        onClick={() => cambiarEstado(o.id, "diagnostico")}
-                        className="block w-full cursor-pointer rounded-lg px-3 py-2 text-left hover:bg-slate-50"
-                      >
-                        En Diagnóstico
-                      </button>
-                    )}
-                    {canTransitionOrden(o.estado, "reparado") && (
-                      <button
-                        type="button"
-                        onClick={() => cambiarEstado(o.id, "reparado")}
-                        className="block w-full cursor-pointer rounded-lg px-3 py-2 text-left hover:bg-slate-50"
-                      >
-                        Reparado
-                      </button>
-                    )}
-                    {canTransitionOrden(o.estado, "entregado") && (
-                      <>
-                        <hr className="my-1 border-slate-100" />
+                {openStatusMenu?.id === o.id &&
+                  typeof document !== "undefined" &&
+                  createPortal(
+                    <div
+                      onMouseDown={(e) => e.stopPropagation()}
+                      style={{
+                        position: "fixed",
+                        top: openStatusMenu.openUp ? undefined : openStatusMenu.top,
+                        bottom: openStatusMenu.openUp
+                          ? window.innerHeight - openStatusMenu.top
+                          : undefined,
+                        right: openStatusMenu.right,
+                        zIndex: 9999,
+                      }}
+                      className="w-44 rounded-xl border border-slate-200/80 bg-white p-1.5 text-left text-xs shadow-xl"
+                    >
+                      {canTransitionOrden(o.estado, "pendiente") && (
                         <button
                           type="button"
-                          onClick={() => cambiarEstado(o.id, "entregado")}
-                          className="block w-full cursor-pointer rounded-lg px-3 py-2 text-left font-semibold text-emerald-600 hover:bg-emerald-50"
+                          onClick={() => cambiarEstado(o.id, "pendiente")}
+                          className="block w-full cursor-pointer rounded-lg px-3 py-2 text-left hover:bg-slate-50"
                         >
-                          <i className="fa-solid fa-circle-check mr-1" /> Entregar
+                          Pendiente
                         </button>
-                      </>
-                    )}
-                    {canTransitionOrden(o.estado, "cancelado") && (
-                      <>
-                        <hr className="my-1 border-slate-100" />
+                      )}
+                      {canTransitionOrden(o.estado, "diagnostico") && (
                         <button
                           type="button"
-                          onClick={() => cambiarEstado(o.id, "cancelado")}
-                          className="block w-full cursor-pointer rounded-lg px-3 py-2 text-left font-semibold text-red-600 hover:bg-red-50"
+                          onClick={() => cambiarEstado(o.id, "diagnostico")}
+                          className="block w-full cursor-pointer rounded-lg px-3 py-2 text-left hover:bg-slate-50"
                         >
-                          <i className="fa-solid fa-ban mr-1" /> Anular Orden
+                          En Diagnóstico
                         </button>
-                      </>
-                    )}
-                  </div>
-                )}
+                      )}
+                      {canTransitionOrden(o.estado, "reparado") && (
+                        <button
+                          type="button"
+                          onClick={() => cambiarEstado(o.id, "reparado")}
+                          className="block w-full cursor-pointer rounded-lg px-3 py-2 text-left hover:bg-slate-50"
+                        >
+                          Reparado
+                        </button>
+                      )}
+                      {canTransitionOrden(o.estado, "entregado") && (
+                        <>
+                          <hr className="my-1 border-slate-100" />
+                          <button
+                            type="button"
+                            onClick={() => cambiarEstado(o.id, "entregado")}
+                            className="block w-full cursor-pointer rounded-lg px-3 py-2 text-left font-semibold text-emerald-600 hover:bg-emerald-50"
+                          >
+                            <i className="fa-solid fa-circle-check mr-1" /> Entregar
+                          </button>
+                        </>
+                      )}
+                      {canTransitionOrden(o.estado, "cancelado") && (
+                        <>
+                          <hr className="my-1 border-slate-100" />
+                          <button
+                            type="button"
+                            onClick={() => cambiarEstado(o.id, "cancelado")}
+                            className="block w-full cursor-pointer rounded-lg px-3 py-2 text-left font-semibold text-red-600 hover:bg-red-50"
+                          >
+                            <i className="fa-solid fa-ban mr-1" /> Anular Orden
+                          </button>
+                        </>
+                      )}
+                    </div>,
+                    document.body
+                  )}
               </div>
             ) : (
               <span className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200/70 bg-slate-100/80 px-2.5 text-[11px] font-semibold text-slate-500">
