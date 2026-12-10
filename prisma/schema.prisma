@@ -1,0 +1,204 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Cliente {
+  id         Int              @id @default(autoincrement())
+  nombre     String           @db.VarChar(150)
+  telefono   String?          @db.VarChar(20)
+  direccion  String?          @db.VarChar(200)
+  email      String?          @db.VarChar(100)
+  created_at DateTime?        @default(now()) @db.Timestamp(6)
+  estado     Int?             @default(1) @db.SmallInt
+  ordenes    OrdenServicio[]
+  vehiculos  Vehiculo[]
+  ventas     Venta[]
+
+  @@map("clientes")
+}
+
+model Configuracion {
+  id             Int       @id @default(autoincrement())
+  nombre_sistema String?   @default("Sistema Taller") @db.VarChar(100)
+  moneda         String?   @default("USD") @db.VarChar(10)
+  simbolo_moneda String?   @default("$") @db.VarChar(5)
+  impuesto       Decimal?  @default(15.00) @db.Decimal(5, 2)
+  telefono       String?   @db.VarChar(20)
+  email          String?   @db.VarChar(100)
+  direccion      String?   @db.Text
+  updated_at     DateTime? @default(now()) @db.Timestamp(6)
+  logo           String?   @db.VarChar(100)
+  terminos_orden String?   @db.Text
+  mensaje_ticket String?   @default("¡Gracias por su preferencia!") @db.VarChar(255)
+
+  @@map("configuracion")
+}
+
+model Usuario {
+  id                Int               @id @default(autoincrement())
+  nombre            String            @db.VarChar(100)
+  email             String            @unique @db.VarChar(100)
+  password          String            @db.VarChar(255)
+  rol               String?           @default("tecnico") @db.VarChar(20)
+  estado            Int?              @default(1) @db.SmallInt
+  token_version     Int               @default(1)
+  created_at        DateTime?         @default(now()) @db.Timestamp(6)
+  ordenes           OrdenServicio[]
+  historial_ordenes HistorialOrden[]
+  gastos            Gasto[]
+  kardex            Kardex[]
+  ventas            Venta[]
+
+  @@map("usuarios")
+}
+
+model Producto {
+  id             Int             @id @default(autoincrement())
+  codigo         String?         @unique @db.VarChar(50)
+  nombre         String          @db.VarChar(150)
+  descripcion    String?         @db.Text
+  precio_compra  Decimal?        @db.Decimal(10, 2)
+  precio_venta   Decimal?        @db.Decimal(10, 2)
+  stock          Int?            @default(0)
+  categoria      String?         @default("repuesto") @db.VarChar(20)
+  imagen         String?         @db.VarChar(100)
+  created_at     DateTime?       @default(now()) @db.Timestamp(6)
+  estado         Int?            @default(1) @db.SmallInt
+  orden_repuestos OrdenRepuesto[]
+  kardex         Kardex[]
+  detalle_ventas DetalleVenta[]
+
+  @@map("productos")
+}
+
+model Vehiculo {
+  id         Int             @id @default(autoincrement())
+  cliente_id Int
+  placa      String          @unique @db.VarChar(20)
+  tipo       String?         @default("Automóvil / Sedán") @db.VarChar(50)
+  marca      String          @db.VarChar(50)
+  modelo     String?         @db.VarChar(50)
+  anio       Int?
+  color      String?         @db.VarChar(30)
+  vin_chasis String?         @db.VarChar(100)
+  created_at DateTime?       @default(now()) @db.Timestamp(6)
+  cliente    Cliente         @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  ordenes    OrdenServicio[]
+
+  @@map("vehiculos")
+}
+
+model OrdenServicio {
+  id                     Int              @id @default(autoincrement())
+  cliente_id             Int
+  vehiculo_id            Int?
+  usuario_id             Int
+  tipo_servicio          String?          @default("taller") @db.VarChar(20)
+  direccion_servicio     String?          @db.VarChar(200)
+  fecha_recepcion        DateTime?        @default(now()) @db.Timestamp(6)
+  fecha_promesa          DateTime?        @db.Timestamp(6)
+  estado                 String           @default("pendiente") @db.VarChar(50)
+  equipo_tipo            String?          @db.VarChar(50)
+  equipo_marca           String?          @db.VarChar(50)
+  equipo_modelo          String?          @db.VarChar(50)
+  equipo_serie           String?          @db.VarChar(100)
+  kilometraje            Int?
+  nivel_combustible      String?          @db.VarChar(20)
+  falla_reportada        String?          @db.Text
+  observaciones_tecnicas String?          @db.Text
+  costo_mano_obra        Decimal?         @default(0.00) @db.Decimal(10, 2)
+  total                  Decimal?         @default(0.00) @db.Decimal(10, 2)
+  cliente                Cliente          @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  vehiculo               Vehiculo?        @relation(fields: [vehiculo_id], references: [id], onDelete: SetNull)
+  usuario                Usuario          @relation(fields: [usuario_id], references: [id], onDelete: Restrict)
+  repuestos              OrdenRepuesto[]
+  historial              HistorialOrden[]
+
+  @@map("ordenes_servicio")
+}
+
+model OrdenRepuesto {
+  id              Int           @id @default(autoincrement())
+  orden_id        Int
+  producto_id     Int
+  cantidad        Int
+  precio_unitario Decimal       @db.Decimal(10, 2)
+  subtotal        Decimal       @db.Decimal(10, 2)
+  orden           OrdenServicio @relation(fields: [orden_id], references: [id], onDelete: Cascade)
+  producto        Producto      @relation(fields: [producto_id], references: [id], onDelete: Restrict)
+
+  @@map("orden_repuestos")
+}
+
+model HistorialOrden {
+  id         Int           @id @default(autoincrement())
+  orden_id   Int
+  usuario_id Int
+  accion     String        @db.VarChar(255)
+  detalle    String?       @db.VarChar(255)
+  fecha      DateTime?     @default(now()) @db.Timestamp(6)
+  orden      OrdenServicio @relation(fields: [orden_id], references: [id], onDelete: Cascade)
+  usuario    Usuario       @relation(fields: [usuario_id], references: [id], onDelete: Restrict)
+
+  @@map("historial_ordenes")
+}
+
+model Gasto {
+  id          Int       @id @default(autoincrement())
+  descripcion String    @db.VarChar(255)
+  categoria   String?   @default("General") @db.VarChar(50)
+  monto       Decimal   @db.Decimal(10, 2)
+  fecha       DateTime? @default(now()) @db.Timestamp(6)
+  usuario_id  Int?
+  usuario     Usuario?  @relation(fields: [usuario_id], references: [id], onDelete: SetNull)
+
+  @@map("gastos")
+}
+
+model Kardex {
+  id             Int       @id @default(autoincrement())
+  producto_id    Int
+  usuario_id     Int
+  tipo           String    @db.VarChar(10)
+  cantidad       Int
+  stock_anterior Int
+  stock_actual   Int
+  motivo         String    @db.VarChar(255)
+  fecha          DateTime? @default(now()) @db.Timestamp(6)
+  producto       Producto  @relation(fields: [producto_id], references: [id], onDelete: Restrict)
+  usuario        Usuario   @relation(fields: [usuario_id], references: [id], onDelete: Restrict)
+
+  @@map("kardex")
+}
+
+model Venta {
+  id         Int            @id @default(autoincrement())
+  cliente_id Int?
+  usuario_id Int?           @default(1)
+  fecha      DateTime?      @default(now()) @db.Timestamp(6)
+  total      Decimal        @db.Decimal(10, 2)
+  created_at DateTime?      @default(now()) @db.Timestamp(6)
+  cliente    Cliente?       @relation(fields: [cliente_id], references: [id], onDelete: SetNull)
+  usuario    Usuario?       @relation(fields: [usuario_id], references: [id], onDelete: SetNull)
+  detalles   DetalleVenta[]
+
+  @@map("ventas")
+}
+
+model DetalleVenta {
+  id              Int      @id @default(autoincrement())
+  venta_id        Int
+  producto_id     Int
+  cantidad        Int
+  precio_unitario Decimal  @db.Decimal(10, 2)
+  subtotal        Decimal  @db.Decimal(10, 2)
+  venta           Venta    @relation(fields: [venta_id], references: [id], onDelete: Cascade)
+  producto        Producto @relation(fields: [producto_id], references: [id], onDelete: Restrict)
+
+  @@map("detalle_ventas")
+}
