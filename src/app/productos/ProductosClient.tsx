@@ -132,7 +132,15 @@ export default function ProductosClient({
     setStock(String(p.stock));
     setPrecioCompra(String(p.precio_compra));
     setPrecioVenta(String(p.precio_venta));
-    setPreviewImg(p.imagen ? `/uploads/productos/${p.imagen}` : null);
+    setPreviewImg(
+      p.imagen
+        ? p.imagen.startsWith("data:") ||
+          p.imagen.startsWith("http") ||
+          p.imagen.startsWith("/")
+          ? p.imagen
+          : `/uploads/productos/${p.imagen}`
+        : null
+    );
     setImagenFile(null);
     setModalOpen(true);
   };
@@ -332,7 +340,13 @@ export default function ProductosClient({
       render: (p) =>
         p.imagen ? (
           <img
-            src={`/uploads/productos/${p.imagen}`}
+            src={
+              p.imagen.startsWith("data:") ||
+              p.imagen.startsWith("http") ||
+              p.imagen.startsWith("/")
+                ? p.imagen
+                : `/uploads/productos/${p.imagen}`
+            }
             alt={p.nombre}
             className="h-11 w-11 rounded-lg border border-slate-200 object-cover"
           />

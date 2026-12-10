@@ -4,10 +4,8 @@ import "@fortawesome/fontawesome-free/css/all.min.css";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const [sistema, faviconUrl] = await Promise.all([
-    obtenerConfiguracion(),
-    Promise.resolve(resolveFaviconUrl()),
-  ]);
+  const sistema = await obtenerConfiguracion();
+  const faviconUrl = resolveFaviconUrl(sistema.favicon);
 
   return {
     title: sistema.nombre_sistema || "Sistema Taller",

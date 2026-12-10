@@ -22,11 +22,13 @@ interface SaveImageOptions {
 }
 
 /**
- * Validates, resizes, and compresses an uploaded image to WebP using sharp.
+ * Validates, resizes, and compresses an uploaded image to WebP using sharp,
+ * returning a compact base64 Data URL that persists in PostgreSQL across
+ * serverless deployments (e.g. Vercel).
  */
 export async function saveOptimizedImage(
   file: File | null,
-  { subdir, prefix, maxWidth, maxHeight, quality = 80 }: SaveImageOptions
+  { maxWidth, maxHeight, quality = 80 }: SaveImageOptions
 ): Promise<string | null> {
   if (!file || file.size === 0) return null;
 
@@ -36,11 +38,6 @@ export async function saveOptimizedImage(
 
   if (file.type && !ALLOWED_MIME_TYPES.has(file.type.toLowerCase())) {
     throw new Error("INVALID_IMAGE_TYPE");
-  }
-
-  const uploadDir = path.join(process.cwd(), "public", "uploads", subdir);
-  if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir, { recursive: true });
   }
 
   const inputBuffer = Buffer.from(await file.arrayBuffer());
@@ -53,13 +50,11 @@ export async function saveOptimizedImage(
     .webp({ quality })
     .toBuffer();
 
-  const fileName = `${prefix}_${Date.now()}.webp`;
-  fs.writeFileSync(path.join(uploadDir, fileName), optimizedBuffer);
-  return fileName;
+  return `data:image/webp;base64,${optimizedBuffer.toString("base64")}`;
 }
 
 /**
- * Optimizes an uploaded favicon to a 64x64 PNG and removes any previous favicon files.
+ * Optimizes an uploaded favicon to a 64x64 PNG Data URL for PostgreSQL storage.
  */
 export async function saveOptimizedFavicon(
   file: File | null
@@ -74,11 +69,6 @@ export async function saveOptimizedFavicon(
     throw new Error("INVALID_IMAGE_TYPE");
   }
 
-  const uploadDir = path.join(process.cwd(), "public", "uploads", "favicon");
-  if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir, { recursive: true });
-  }
-
   const inputBuffer = Buffer.from(await file.arrayBuffer());
   const optimizedBuffer = await sharp(inputBuffer)
     .rotate()
@@ -89,56 +79,42 @@ export async function saveOptimizedFavicon(
     .png({ compressionLevel: 9, palette: true })
     .toBuffer();
 
-  // Remove any previous favicon files so no orphan files accumulate
-  for (const existing of fs.readdirSync(uploadDir)) {
-    try {
-      fs.unlinkSync(path.join(uploadDir, existing));
-    } catch {
-      // ignore
-    }
-  }
-
-  const fileName = `favicon_${Date.now()}.png`;
-  fs.writeFileSync(path.join(uploadDir, fileName), optimizedBuffer);
-  return fileName;
+  return `data:image/png;base64,${optimizedBuffer.toString("base64")}`;
 }
 
 /**
- * Removes all files inside a specific upload subdirectory.
+ * Best-effort cleanup for legacy local favicon files (safe no-op on read-only
+ * serverless filesystems such as Vercel).
  */
 export function clearUploadedDir(subdir: "favicon"): void {
-  const dir = path.join(process.cwd(), "public", "uploads", subdir);
-  if (!fs.existsSync(dir)) return;
-  for (const f of fs.readdirSync(dir)) {
-    try {
+  try {
+    const dir = path.join(process.cwd(), "public", "uploads", subdir);
+    if (!fs.existsSync(dir)) return;
+    for (const f of fs.readdirSync(dir)) {
       fs.unlinkSync(path.join(dir, f));
-    } catch {
-      // ignore
     }
+  } catch {
+    // ignore on read-only filesystems
   }
 }
 
 /**
- * Safely removes an uploaded image file if it exists on disk.
+ * Best-effort cleanup for legacy local uploaded files; skips Data URLs.
  */
 export function deleteUploadedImage(
   subdir: "productos" | "logo" | "favicon",
-  fileName?: string | null
+  fileName: string | null | undefined
 ): void {
-  if (!fileName) return;
+  if (!fileName || fileName.startsWith("data:") || fileName.startsWith("http")) {
+    return;
+  }
+  const safeName = path.basename(fileName);
+  const filePath = path.join(process.cwd(), "public", "uploads", subdir, safeName);
   try {
-    const safeName = path.basename(fileName);
-    const targetPath = path.join(
-      process.cwd(),
-      "public",
-      "uploads",
-      subdir,
-      safeName
-    );
-    if (fs.existsSync(targetPath)) {
-      fs.unlinkSync(targetPath);
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
     }
-  } catch (err) {
-    console.error(`Error eliminando imagen ${fileName}:`, err);
+  } catch {
+    // ignore on read-only filesystems
   }
 }

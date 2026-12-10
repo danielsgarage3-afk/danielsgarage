@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getVerifiedSessionUser } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import {
@@ -15,6 +15,7 @@ export async function POST(request: NextRequest) {
   }
 
   let nuevoLogo: string | null = null;
+  let nuevoFavicon: string | null = null;
   try {
     const formData = await request.formData();
     const nombre_sistema = String(formData.get("nombre_sistema") ?? "").trim();
@@ -52,6 +53,10 @@ export async function POST(request: NextRequest) {
           quality: 85,
         });
 
+    nuevoFavicon = removeFavicon
+      ? null
+      : await saveOptimizedFavicon(faviconFile);
+
     if (actual) {
       await prisma.configuracion.update({
         where: { id: actual.id },
@@ -67,6 +72,11 @@ export async function POST(request: NextRequest) {
           mensaje_ticket,
           updated_at: new Date(),
           ...(removeLogo ? { logo: null } : nuevoLogo ? { logo: nuevoLogo } : {}),
+          ...(removeFavicon
+            ? { favicon: null }
+            : nuevoFavicon
+              ? { favicon: nuevoFavicon }
+              : {}),
         },
       });
     } else {
@@ -82,14 +92,13 @@ export async function POST(request: NextRequest) {
           terminos_orden: terminos_orden || null,
           mensaje_ticket,
           logo: nuevoLogo,
+          favicon: nuevoFavicon,
         },
       });
     }
 
     if (removeFavicon) {
       clearUploadedDir("favicon");
-    } else if (faviconFile && faviconFile.size > 0) {
-      await saveOptimizedFavicon(faviconFile);
     }
 
     if ((removeLogo || nuevoLogo) && actual?.logo && actual.logo !== nuevoLogo) {
@@ -99,6 +108,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       ok: true,
       logo: removeLogo ? null : nuevoLogo ?? actual?.logo ?? null,
+      favicon: removeFavicon ? null : nuevoFavicon ?? actual?.favicon ?? null,
     });
   } catch (err) {
     deleteUploadedImage("logo", nuevoLogo);

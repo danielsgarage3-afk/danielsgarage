@@ -17,7 +17,7 @@ export default async function ConfiguracionPage() {
 
   const sistema = await obtenerConfiguracion();
   const logoUrl = resolveLogoUrl(sistema.logo);
-  const faviconUrl = resolveFaviconUrl();
+  const faviconUrl = resolveFaviconUrl(sistema.favicon);
 
   return (
     <AdminShell

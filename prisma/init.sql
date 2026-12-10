@@ -32,7 +32,8 @@ CREATE TABLE IF NOT EXISTS configuracion (
     email VARCHAR(100) DEFAULT NULL,
     direccion TEXT DEFAULT NULL,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    logo VARCHAR(100) DEFAULT NULL,
+    logo TEXT DEFAULT NULL,
+    favicon TEXT DEFAULT NULL,
     terminos_orden TEXT DEFAULT NULL,
     mensaje_ticket VARCHAR(255) DEFAULT '¡Gracias por su preferencia!'
 );
@@ -70,7 +71,7 @@ CREATE TABLE IF NOT EXISTS productos (
     precio_venta NUMERIC(10,2) DEFAULT NULL,
     stock INTEGER DEFAULT 0,
     categoria VARCHAR(20) DEFAULT 'repuesto' CHECK (categoria IN ('repuesto', 'frenos', 'fluidos', 'filtros', 'electrico', 'accesorio', 'servicio', 'equipo')),
-    imagen VARCHAR(100) DEFAULT NULL,
+    imagen TEXT DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     estado SMALLINT DEFAULT 1
 );

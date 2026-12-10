@@ -12,6 +12,7 @@ export interface SistemaConfig {
   email: string;
   direccion: string;
   logo: string | null;
+  favicon: string | null;
   terminos_orden: string | null;
   mensaje_ticket: string;
 }
@@ -26,12 +27,16 @@ const DEFAULT_CONFIG: SistemaConfig = {
   email: "",
   direccion: "",
   logo: null,
+  favicon: null,
   terminos_orden: null,
   mensaje_ticket: "¡Gracias por su preferencia!",
 };
 
 export function resolveLogoUrl(logo: string | null | undefined): string | null {
   if (!logo) return null;
+  if (logo.startsWith("data:") || logo.startsWith("http") || logo.startsWith("/")) {
+    return logo;
+  }
   const filePath = path.join(process.cwd(), "public", "uploads", "logo", logo);
   if (fs.existsSync(filePath)) {
     return `/uploads/logo/${logo}`;
@@ -39,12 +44,27 @@ export function resolveLogoUrl(logo: string | null | undefined): string | null {
   return null;
 }
 
-export function resolveFaviconUrl(): string | null {
-  const dir = path.join(process.cwd(), "public", "uploads", "favicon");
-  if (!fs.existsSync(dir)) return null;
-  const files = fs.readdirSync(dir).filter((f) => !f.startsWith("."));
-  if (files.length === 0) return null;
-  return `/uploads/favicon/${files[0]}`;
+export function resolveFaviconUrl(favicon?: string | null): string | null {
+  if (favicon && (favicon.startsWith("data:") || favicon.startsWith("http") || favicon.startsWith("/"))) {
+    return favicon;
+  }
+  try {
+    const dir = path.join(process.cwd(), "public", "uploads", "favicon");
+    if (!fs.existsSync(dir)) return null;
+    const files = fs.readdirSync(dir).filter((f) => !f.startsWith("."));
+    if (files.length === 0) return null;
+    return `/uploads/favicon/${files[0]}`;
+  } catch {
+    return null;
+  }
+}
+
+export function resolveProductImageUrl(imagen: string | null | undefined): string | null {
+  if (!imagen) return null;
+  if (imagen.startsWith("data:") || imagen.startsWith("http") || imagen.startsWith("/")) {
+    return imagen;
+  }
+  return `/uploads/productos/${imagen}`;
 }
 
 export async function obtenerConfiguracion(): Promise<SistemaConfig> {
@@ -63,6 +83,7 @@ export async function obtenerConfiguracion(): Promise<SistemaConfig> {
       email: config.email || "",
       direccion: config.direccion || "",
       logo: config.logo ?? null,
+      favicon: config.favicon ?? null,
       terminos_orden: config.terminos_orden ?? null,
       mensaje_ticket: config.mensaje_ticket || "¡Gracias por su preferencia!",
     };

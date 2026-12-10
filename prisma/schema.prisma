@@ -32,7 +32,8 @@ model Configuracion {
   email          String?   @db.VarChar(100)
   direccion      String?   @db.Text
   updated_at     DateTime? @default(now()) @db.Timestamp(6)
-  logo           String?   @db.VarChar(100)
+  logo           String?   @db.Text
+  favicon        String?   @db.Text
   terminos_orden String?   @db.Text
   mensaje_ticket String?   @default("¡Gracias por su preferencia!") @db.VarChar(255)
 
@@ -66,7 +67,7 @@ model Producto {
   precio_venta   Decimal?        @db.Decimal(10, 2)
   stock          Int?            @default(0)
   categoria      String?         @default("repuesto") @db.VarChar(20)
-  imagen         String?         @db.VarChar(100)
+  imagen         String?         @db.Text
   created_at     DateTime?       @default(now()) @db.Timestamp(6)
   estado         Int?            @default(1) @db.SmallInt
   orden_repuestos OrdenRepuesto[]
