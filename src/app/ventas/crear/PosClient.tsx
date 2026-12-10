@@ -4,7 +4,7 @@ import { useState, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import SearchSelect, { type SelectOption } from "@/components/ui/SearchSelect";
-import { mostrarCargando, alertaError } from "@/lib/alerts";
+import { mostrarCargando, cerrarCargando, alertaError } from "@/lib/alerts";
 import { matchesSmartSearch, normalizeText } from "@/lib/textSearch";
 
 export interface PosProducto {
@@ -194,13 +194,16 @@ export default function PosClient({
       });
       const data = await res.json();
       if (!res.ok) {
+        cerrarCargando();
         alertaError(data.error || "Error al registrar la venta.");
         setLoading(false);
         return;
       }
+      cerrarCargando();
       router.push(`/ventas?saved=${data.id}`);
       router.refresh();
     } catch {
+      cerrarCargando();
       alertaError("Error de conexión al registrar la venta.");
       setLoading(false);
     }
