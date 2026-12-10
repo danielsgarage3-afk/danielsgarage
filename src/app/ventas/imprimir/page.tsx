@@ -1,4 +1,4 @@
-﻿import { redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { getVerifiedSessionUser } from "@/lib/session";
 import { obtenerConfiguracion, resolveLogoUrl } from "@/lib/config";
 import { prisma } from "@/lib/prisma";
@@ -49,6 +49,12 @@ export default async function VentaImprimirPage({
           {sistema.direccion && <div>{sistema.direccion}</div>}
           {sistema.telefono && <div>Tel: {sistema.telefono}</div>}
           <div className="mt-2 font-bold">TICKET VENTA #{ticketNum}</div>
+          {venta.estado === "anulada" && (
+            <div className="my-1 border border-black px-1 py-0.5 text-[10px] font-bold uppercase">
+              *** COMPROBANTE ANULADO ***
+              {venta.motivo_anulacion ? ` (${venta.motivo_anulacion})` : ""}
+            </div>
+          )}
           <div>
             Fecha:{" "}
             {new Date(venta.fecha ?? new Date()).toLocaleString("es-PE")}

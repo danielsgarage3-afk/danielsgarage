@@ -178,15 +178,19 @@ model Kardex {
 }
 
 model Venta {
-  id         Int            @id @default(autoincrement())
-  cliente_id Int?
-  usuario_id Int?           @default(1)
-  fecha      DateTime?      @default(now()) @db.Timestamp(6)
-  total      Decimal        @db.Decimal(10, 2)
-  created_at DateTime?      @default(now()) @db.Timestamp(6)
-  cliente    Cliente?       @relation(fields: [cliente_id], references: [id], onDelete: SetNull)
-  usuario    Usuario?       @relation(fields: [usuario_id], references: [id], onDelete: SetNull)
-  detalles   DetalleVenta[]
+  id               Int            @id @default(autoincrement())
+  cliente_id       Int?
+  usuario_id       Int?           @default(1)
+  fecha            DateTime?      @default(now()) @db.Timestamp(6)
+  total            Decimal        @db.Decimal(10, 2)
+  estado           String         @default("completada") @db.VarChar(20)
+  motivo_anulacion String?        @db.VarChar(255)
+  anulada_at       DateTime?      @db.Timestamp(6)
+  anulada_por      Int?
+  created_at       DateTime?      @default(now()) @db.Timestamp(6)
+  cliente          Cliente?       @relation(fields: [cliente_id], references: [id], onDelete: SetNull)
+  usuario          Usuario?       @relation(fields: [usuario_id], references: [id], onDelete: SetNull)
+  detalles         DetalleVenta[]
 
   @@map("ventas")
 }

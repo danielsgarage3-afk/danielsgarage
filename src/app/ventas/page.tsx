@@ -1,4 +1,4 @@
-﻿import { redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { getVerifiedSessionUser } from "@/lib/session";
 import { obtenerConfiguracion, resolveLogoUrl } from "@/lib/config";
 import { prisma } from "@/lib/prisma";
@@ -29,6 +29,8 @@ export default async function VentasPage({
     fecha: (v.fecha ?? new Date()).toISOString(),
     cliente_nombre: v.cliente?.nombre ?? null,
     total: Number(v.total),
+    estado: v.estado,
+    motivo_anulacion: v.motivo_anulacion,
   }));
 
   return (
@@ -41,6 +43,7 @@ export default async function VentasPage({
         ventas={ventas}
         simboloMoneda={sistema.simbolo_moneda}
         savedId={params.saved}
+        userRole={user.rol}
       />
     </AdminShell>
   );

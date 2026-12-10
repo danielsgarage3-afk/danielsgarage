@@ -1,4 +1,4 @@
-﻿import { redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { getVerifiedSessionUser } from "@/lib/session";
 import { obtenerConfiguracion, resolveLogoUrl } from "@/lib/config";
 import { prisma } from "@/lib/prisma";
@@ -40,7 +40,9 @@ export default async function ClientePerfilPage({
     totalPaginasOrdenes
   );
 
-  const totalVentas = await prisma.venta.count({ where: { cliente_id: id } });
+  const totalVentas = await prisma.venta.count({
+    where: { cliente_id: id, estado: { not: "anulada" } },
+  });
   const totalPaginasVentas = Math.max(1, Math.ceil(totalVentas / limite));
   const pageVentas = Math.min(
     Math.max(1, Number(params.page_ventas ?? 1)),
@@ -71,7 +73,7 @@ export default async function ClientePerfilPage({
       _sum: { total: true },
     }),
     prisma.venta.aggregate({
-      where: { cliente_id: id },
+      where: { cliente_id: id, estado: { not: "anulada" } },
       _sum: { total: true },
     }),
   ]);

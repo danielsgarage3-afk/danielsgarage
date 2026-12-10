@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { getVerifiedSessionUser } from "@/lib/session";
@@ -57,6 +57,17 @@ export async function GET(request: NextRequest) {
       margin,
       19
     );
+
+    if (venta.estado === "anulada") {
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      doc.setTextColor(220, 38, 38);
+      doc.text(
+        `VENTA ANULADA${venta.motivo_anulacion ? ` — ${venta.motivo_anulacion}` : ""}`,
+        margin,
+        12
+      );
+    }
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9);

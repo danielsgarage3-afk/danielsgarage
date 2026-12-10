@@ -128,7 +128,10 @@ export async function getReporteGerencialData(
   ] = await withDbRetry(() =>
     Promise.all([
       prisma.venta.findMany({
-        where: { fecha: { gte: startDate, lte: endDate } },
+        where: {
+          estado: { not: "anulada" },
+          fecha: { gte: startDate, lte: endDate },
+        },
         include: {
           cliente: { select: { id: true, nombre: true, telefono: true } },
           detalles: {
@@ -173,7 +176,10 @@ export async function getReporteGerencialData(
         mesesRanges.map(async (r) => {
           const [vMes, oMes, gMes] = await Promise.all([
             prisma.venta.aggregate({
-              where: { fecha: { gte: r.mStart, lte: r.mEnd } },
+              where: {
+                estado: { not: "anulada" },
+                fecha: { gte: r.mStart, lte: r.mEnd },
+              },
               _sum: { total: true },
             }),
             prisma.ordenServicio.aggregate({

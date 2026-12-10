@@ -69,7 +69,10 @@ export default async function HomePage() {
   ] = await withDbRetry(() =>
     Promise.all([
       prisma.venta.findMany({
-        where: { fecha: { gte: inicioRango, lte: finRango } },
+        where: {
+          estado: { not: "anulada" },
+          fecha: { gte: inicioRango, lte: finRango },
+        },
         select: { fecha: true, total: true },
       }),
       prisma.ordenServicio.findMany({

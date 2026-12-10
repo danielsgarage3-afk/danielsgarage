@@ -2,6 +2,8 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import Swal from "sweetalert2";
 import DataTable, { type ColumnDef } from "@/components/ui/DataTable";
 import { isWithinDateRange } from "@/lib/dateFilter";
 import {
@@ -16,37 +18,92 @@ export interface VentaRow extends Record<string, unknown> {
   fecha: string;
   cliente_nombre: string | null;
   total: number;
+  estado: string;
+  motivo_anulacion: string | null;
 }
 
 interface VentasClientProps {
   ventas: VentaRow[];
   simboloMoneda: string;
   savedId?: string;
+  userRole: "admin" | "tecnico" | "vendedor";
 }
 
 export default function VentasClient({
   ventas,
   simboloMoneda,
   savedId,
+  userRole,
 }: VentasClientProps) {
+  const router = useRouter();
   const [fechaDesde, setFechaDesde] = useState("");
   const [fechaHasta, setFechaHasta] = useState("");
   const [tipoCliente, setTipoCliente] = useState("");
+  const [filtroEstado, setFiltroEstado] = useState("");
 
   const ventasFiltradas = useMemo(
     () =>
       ventas.filter((v) => {
         if (tipoCliente === "registrado" && !v.cliente_nombre) return false;
         if (tipoCliente === "publico" && v.cliente_nombre) return false;
+        if (filtroEstado && v.estado !== filtroEstado) return false;
         return isWithinDateRange(v.fecha, fechaDesde, fechaHasta);
       }),
-    [ventas, tipoCliente, fechaDesde, fechaHasta]
+    [ventas, tipoCliente, filtroEstado, fechaDesde, fechaHasta]
   );
 
   const totalFiltrado = useMemo(
-    () => ventasFiltradas.reduce((acc, v) => acc + v.total, 0),
+    () =>
+      ventasFiltradas
+        .filter((v) => v.estado !== "anulada")
+        .reduce((acc, v) => acc + v.total, 0),
     [ventasFiltradas]
   );
+
+  const anularVenta = async (id: number) => {
+    const ticket = `#${String(id).padStart(6, "0")}`;
+    const result = await Swal.fire({
+      title: `¿Anular Venta ${ticket}?`,
+      text: "Se devolverán automáticamente los productos al stock (con registro en Kardex) y esta venta dejará de sumar en los ingresos.",
+      icon: "warning",
+      input: "text",
+      inputPlaceholder: "Motivo de anulación (ej. Error de cobro, devolución)",
+      showCancelButton: true,
+      confirmButtonText: "Sí, Anular Venta",
+      cancelButtonText: "Cancelar",
+      confirmButtonColor: "#dc2626",
+      cancelButtonColor: "#64748b",
+      reverseButtons: true,
+      inputValidator: (val) => {
+        if (!val || val.trim().length < 3) {
+          return "Ingresa un motivo de al menos 3 caracteres.";
+        }
+        return null;
+      },
+    });
+
+    if (!result.isConfirmed || !result.value) return;
+
+    mostrarCargando("Anulando venta...", "Devolviendo stock al inventario y registrando Kardex.");
+    try {
+      const res = await fetch("/api/ventas/anular", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, motivo: result.value }),
+      });
+      const data = await res.json().catch(() => ({}));
+      cerrarCargando();
+      if (!res.ok) {
+        alertaError(data.error || "No se pudo anular la venta.");
+        return;
+      }
+      await alertaExito(`Venta ${ticket} anulada y stock devuelto al inventario.`);
+      router.refresh();
+    } catch {
+      cerrarCargando();
+      alertaError("Error de conexión al anular la venta.");
+    }
+  };
 
   const descargarComprobantePdf = async (id: number) => {
     const ticket = `VENTA-${String(id).padStart(6, "0")}`;
@@ -123,11 +180,37 @@ export default function VentasClient({
       },
     },
     {
+      key: "estado",
+      header: "Estado",
+      exportValue: (v) => (v.estado === "anulada" ? "Anulada" : "Completada"),
+      render: (v) =>
+        v.estado === "anulada" ? (
+          <span
+            title={v.motivo_anulacion || "Venta anulada"}
+            className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-bold text-red-700"
+          >
+            <i className="fa-solid fa-ban text-[10px]" />
+            Anulada
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+            <i className="fa-solid fa-check text-[10px]" />
+            Completada
+          </span>
+        ),
+    },
+    {
       key: "total",
       header: "Importe Total",
       exportValue: (v) => v.total.toFixed(2),
       render: (v) => (
-        <span className="font-mono font-bold text-emerald-600">
+        <span
+          className={`font-mono font-bold ${
+            v.estado === "anulada"
+              ? "text-slate-400 line-through"
+              : "text-emerald-600"
+          }`}
+        >
           {simboloMoneda} {v.total.toFixed(2)}
         </span>
       ),
@@ -139,6 +222,17 @@ export default function VentasClient({
       className: "text-right",
       render: (v) => (
         <div className="inline-flex items-center justify-end gap-1.5">
+          {userRole === "admin" && v.estado !== "anulada" && (
+            <button
+              type="button"
+              onClick={() => anularVenta(v.id)}
+              title="Anular venta y devolver stock al inventario"
+              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-600 shadow-2xs transition-all hover:-translate-y-0.5 hover:border-red-300 hover:bg-red-50 hover:shadow-xs"
+            >
+              <i className="fa-solid fa-ban" />
+              <span>Anular</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => descargarComprobantePdf(v.id)}
@@ -212,6 +306,20 @@ export default function VentasClient({
             <div className="grid w-full grid-cols-2 items-end gap-2.5 sm:flex sm:w-auto sm:flex-wrap sm:gap-2.5">
               <div className="col-span-2 sm:col-span-1">
                 <label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">
+                  Estado
+                </label>
+                <select
+                  value={filtroEstado}
+                  onChange={(e) => setFiltroEstado(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[#ff5500] sm:w-auto"
+                >
+                  <option value="">Todas</option>
+                  <option value="completada">Completadas</option>
+                  <option value="anulada">Anuladas</option>
+                </select>
+              </div>
+              <div className="col-span-2 sm:col-span-1">
+                <label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">
                   Tipo de Cliente
                 </label>
                 <select
@@ -246,11 +354,12 @@ export default function VentasClient({
                   className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-[#ff5500] sm:w-auto"
                 />
               </div>
-              {(tipoCliente || fechaDesde || fechaHasta) && (
+              {(tipoCliente || filtroEstado || fechaDesde || fechaHasta) && (
                 <button
                   type="button"
                   onClick={() => {
                     setTipoCliente("");
+                    setFiltroEstado("");
                     setFechaDesde("");
                     setFechaHasta("");
                   }}
